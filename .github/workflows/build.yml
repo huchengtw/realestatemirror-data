@@ -1,0 +1,56 @@
+name: Build 實價登錄資料
+
+# 內政部每月 1、11、21 日發布開放資料；隔天（臺灣時間 11:00）重建並發布到 GitHub Pages。
+# pull_request 只建置不發布，用來驗證下載與解析。
+on:
+  schedule:
+    - cron: "0 3 2,12,22 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download open data
+        run: scripts/download.sh raw
+
+      - name: Build district JSON
+        run: |
+          node scripts/lvr-build.mjs raw site/lvr/v1
+          cp README.md site/
+          du -sh site/lvr/v1
+          ls site/lvr/v1 | head -30
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
