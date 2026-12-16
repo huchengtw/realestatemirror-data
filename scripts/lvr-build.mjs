@@ -286,7 +286,8 @@ function main(inDir2, outDir2) {
   const index = {};
   for (const f of files) {
     mkdirSync(join(outDir2, f.city), { recursive: true });
-    writeFileSync(join(outDir2, f.city, `${f.district}.json`), JSON.stringify(f));
+    const records = f.records.map(({ id: _id, ...r }) => r);
+    writeFileSync(join(outDir2, f.city, `${f.district}.json`), JSON.stringify({ ...f, records }));
     (index[f.city] ??= []).push(f.district);
   }
   writeFileSync(
